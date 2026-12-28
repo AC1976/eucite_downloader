@@ -22,6 +22,7 @@ TEMPLATE_CANDIDATES = [
     BASE_DIR / "templates" / "index.html",
     Path.cwd() / "templates" / "index.html",
 ]
+TEMPLATE_PATH = BASE_DIR / "templates" / "index.html"
 
 # --- Full Subdomain Hosts (concatenated so subdomains stay intact) ---
 CELLAR_HOST = "publications" + ".europa.eu"
@@ -357,8 +358,12 @@ async def fetch_pdf_bytes(
 @app.get("/parse", response_class=HTMLResponse)
 async def get_parse_modal():
     if not TEMPLATE_PATH.exists():
-        raise HTTPException(status_code=500, detail="templates/index.html not found.")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Template not found at {TEMPLATE_PATH} (cwd: {Path.cwd()})",
+        )
     return HTMLResponse(content=TEMPLATE_PATH.read_text(encoding="utf-8"))
+
 
 @app.post("/parse", response_model=ParseResponse)
 async def parse_pdf(
