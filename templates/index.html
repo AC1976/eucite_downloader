@@ -1,1 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CiteEU — ECJ Case Law Extraction for Legal Research</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --success: #059669;
+            --success-hover: #047857;
+            --danger-bg: #fef2f2;
+            --danger-text: #b91c1c;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .hidden { display: none !important; }
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 24px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+        .logo {
+            background: var(--primary);
+            color: #fff;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+        }
+        .pill {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: var(--primary);
+            border: 1px solid #c7d2fe;
+        }
+        .status-pill {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            color: var(--success);
+            border: 1px solid #a7f3d0;
+        }
+        main {
+            flex: 1;
+            width: 100%;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 32px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        .hero { text-align: center; max-width: 640px; margin: 0 auto; }
+        .hero h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.02em; }
+        .hero p { margin: 0; color: var(--muted); font-size: 14px; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .card-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+        .card-header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+        .card-body { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+        .dropzone {
+            border: 2px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 32px 20px;
+            text-align: center;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .dropzone:hover { border-color: var(--primary); background: #eef2ff; }
+        .dropzone p { margin: 0; font-size: 14px; font-weight: 500; }
+        .dropzone small { color: var(--muted); font-size: 12px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+        label.field-label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+        input[type="number"], select {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fff;
+        }
+        select { width: auto; font-size: 13px; padding: 7px 10px; }
+        .actions { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+        button {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn-success { background: var(--success); color: #fff; font-size: 13px; padding: 8px 14px; }
+        .btn-success:hover:not(:disabled) { background: var(--success-hover); }
+        .btn-ghost { background: transparent; color: var(--muted); }
+        .alert-error {
+            background: var(--danger-bg);
+            color: var(--danger-text);
+            border: 1px solid #fecaca;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+        }
+        .table-wrap { max-height: 300px; overflow: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        th {
+            background: #f8fafc;
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+        }
+        td { padding: 11px 16px; border-bottom: 1px solid #f1f5f9; }
+        tr:hover td { background: #f8fafc; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .doc-link {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            margin-left: 4px;
+            background: #eef2ff;
+            color: var(--primary);
+        }
+        .doc-link.pdf { background: #ecfdf5; color: var(--success); }
+        footer {
+            border-top: 1px solid var(--border);
+            background: var(--surface);
+            text-align: center;
+            padding: 16px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
 
+    <header>
+        <div class="brand">
+            <div class="logo">EU</div>
+            <span>CiteEU</span>
+            <span class="pill">Academic Beta</span>
+        </div>
+        <span class="status-pill">&#9679; CELLAR API Online</span>
+    </header>
+
+    <main>
+        <div class="hero">
+            <h1>Turn Dissertation Footnotes into Official CJEU Judgments</h1>
+            <p>Upload a PhD dissertation PDF, set the Table of Cases page range, and fetch official EUR-Lex documents.</p>
+        </div>
+
+        <!-- Step 1 -->
+        <section class="card">
+            <div class="card-header">
+                <h2>Step 1: Upload Dissertation PDF</h2>
+                <p>Supports C, T, F case numbers &amp; ECLIs</p>
+            </div>
+            <form id="uploadForm" class="card-body">
+                <label id="dropzone" for="pdfInput" class="dropzone">
+                    <p id="fileLabel">Click to select <strong>dissertation.pdf</strong> or drag and drop</p>
+                    <small>PDF files with an embedded text layer</small>
+                    <input id="pdfInput" name="file" type="file" accept=".pdf,application/pdf" class="hidden" required />
+                </label>
+
+                <div class="grid-2">
+                    <div>
+                        <label for="startPage" class="field-label">Table of Cases Start Page (PDF #) *</label>
+                        <input id="startPage" name="start_page" type="number" min="1" required placeholder="e.g., 310" />
+                    </div>
+                    <div>
+                        <label for="endPage" class="field-label">Table of Cases End Page (PDF #) *</label>
+                        <input id="endPage" name="end_page" type="number" min="1" required placeholder="e.g., 320" />
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button type="button" id="resetBtn" class="btn-ghost hidden">Reset</button>
+                    <button type="submit" id="submitBtn" class="btn-primary">Extract References</button>
+                </div>
+            </form>
+        </section>
+
+        <div id="errorBox" class="alert-error hidden"></div>
+
+        <!-- Step 2 -->
+                <!-- Step 2 -->
+        <section id="resultsSection" class="card hidden">
+            <div class="card-header">
+                <div>
+                    <h2>Step 2: Select Citations to Resolve</h2>
+                    <p id="resultMeta"></p>
+                </div>
+                <div class="actions">
+                    <select id="langSelect">
+                        <option value="ENG">Language: English (EN)</option>
+                        <option value="NLD">Language: Dutch (NL)</option>
+                        <option value="FRA">Language: French (FR)</option>
+                        <option value="DEU">Language: German (DE)</option>
+                    </select>
+                    <button type="button" id="fetchCellarBtn" disabled class="btn-success">
+                        Fetch Selected (0)
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;">
+                                <input type="checkbox" id="selectAllCheckbox" />
+                            </th>
+                            <th>Identifier</th>
+                            <th>Type</th>
+                            <th>Court</th>
+                            <th>PDF Pages</th>
+                            <th style="text-align: right;">Mentions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Step 3 -->
+        <section id="cellarSection" class="card hidden">
+         <div class="card-header">
+             <div>
+                 <h2>Step 3: Official CJEU Judgments</h2>
+                 <p>Direct links to EUR-Lex full text and official PDFs</p>
+             </div>
+             <div class="actions">
+                 <span id="cellarMeta" class="pill"></span>
+                 <button type="button" id="downloadZipBtn" disabled class="btn-primary" style="font-size: 13px; padding: 8px 14px;">
+                     Download All PDFs (.zip)
+                 </button>
+             </div>
+         </div>
+
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Decision Date</th>
+                            <th>Official Case Title</th>
+                            <th style="text-align: right;">EUR-Lex</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cellarTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        CiteEU &bull; Built for European Law Researchers &amp; PhD Candidates
+    </footer>
+
+
+
+    
+    
+    
+    
+    <script>
+        const form = document.getElementById('uploadForm');
+        const pdfInput = document.getElementById('pdfInput');
+        const startPageInput = document.getElementById('startPage');
+        const endPageInput = document.getElementById('endPage');
+        const dropzone = document.getElementById('dropzone');
+        const fileLabel = document.getElementById('fileLabel');
+        const submitBtn = document.getElementById('submitBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const errorBox = document.getElementById('errorBox');
+        const resultsSection = document.getElementById('resultsSection');
+        const resultsTableBody = document.getElementById('resultsTableBody');
+        const resultMeta = document.getElementById('resultMeta');
+        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+        const fetchCellarBtn = document.getElementById('fetchCellarBtn');
+        const langSelect = document.getElementById('langSelect');
+        const cellarSection = document.getElementById('cellarSection');
+        const cellarTableBody = document.getElementById('cellarTableBody');
+        const cellarMeta = document.getElementById('cellarMeta');
+        const downloadZipBtn = document.getElementById('downloadZipBtn');
+        let resolvedItems = [];
+
+
+        let extractedItems = [];
+
+        pdfInput.addEventListener('change', () => {
+            if (pdfInput.files.length > 0) {
+                fileLabel.textContent = pdfInput.files[0].name + ' selected';
+                resetBtn.classList.remove('hidden');
+            }
+        });
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-indigo-500', 'bg-indigo-50/60');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+            if (e.dataTransfer.files.length > 0) {
+                pdfInput.files = e.dataTransfer.files;
+                fileLabel.textContent = e.dataTransfer.files[0].name + ' selected';
+                resetBtn.classList.remove('hidden');
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            form.reset();
+            fileLabel.textContent = 'Click to select dissertation.pdf or drag and drop';
+            resetBtn.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+            cellarSection.classList.add('hidden');
+            errorBox.classList.add('hidden');
+            extractedItems = [];
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!pdfInput.files.length) return;
+            errorBox.classList.add('hidden');
+            cellarSection.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Scanning Pages...';
+
+            const formData = new FormData();
+            formData.append('file', pdfInput.files[0]);
+            formData.append('start_page', startPageInput.value);
+            formData.append('end_page', endPageInput.value);
+
+            try {
+                const response = await fetch('/parse', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || 'Failed to parse PDF');
+                extractedItems = [...data.eclis, ...data.case_numbers];
+                renderExtractedTable(data);
+            } catch (err) {
+                errorBox.textContent = err.message;
+                errorBox.classList.remove('hidden');
+                resultsSection.classList.add('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Extract References';
+            }
+        });
+
+        function renderExtractedTable(data) {
+            resultMeta.textContent = data.filename + ' \u2022 Pages ' + data.scanned_range + ' of ' + data.total_pages + ' \u2022 ' + data.total_unique_references + ' unique references';
+            selectAllCheckbox.checked = false;
+            resultsTableBody.innerHTML = '';
+
+            if (extractedItems.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 6;
+                td.className = 'py-8 text-center text-slate-400';
+                td.textContent = 'No ECJ case numbers or ECLIs found in pages ' + data.scanned_range + '.';
+                tr.appendChild(td);
+                resultsTableBody.appendChild(tr);
+            } else {
+                extractedItems.forEach((item, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/80 transition';
+
+                    const tdCheck = document.createElement('td');
+                    tdCheck.className = 'py-3 px-4';
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.dataset.idx = idx;
+                    cb.className = 'case-checkbox rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer';
+                    tdCheck.appendChild(cb);
+
+                    const tdId = document.createElement('td');
+                    tdId.className = 'py-3 px-4 font-mono font-semibold text-slate-900 whitespace-nowrap';
+                    tdId.textContent = item.identifier;
+
+                    const tdType = document.createElement('td');
+                    tdType.className = 'py-3 px-4 whitespace-nowrap';
+                    const badge = document.createElement('span');
+                    badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full font-medium ' +
+                        (item.id_type === 'ECLI' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-amber-50 text-amber-800 border border-amber-200');
+                    badge.textContent = item.id_type;
+                    tdType.appendChild(badge);
+
+                    const tdCourt = document.createElement('td');
+                    tdCourt.className = 'py-3 px-4 text-slate-600 text-xs whitespace-nowrap';
+                    tdCourt.textContent = item.court;
+
+                    const tdPages = document.createElement('td');
+                    tdPages.className = 'py-3 px-4 text-slate-500 text-xs';
+                    tdPages.textContent = item.pages.join(', ');
+
+                    const tdMentions = document.createElement('td');
+                    tdMentions.className = 'py-3 px-4 text-right font-medium text-slate-700';
+                    tdMentions.textContent = item.mentions;
+
+                    tr.append(tdCheck, tdId, tdType, tdCourt, tdPages, tdMentions);
+                    resultsTableBody.appendChild(tr);
+                });
+            }
+
+            updateSelectionCount();
+            resultsSection.classList.remove('hidden');
+            resultsSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+                function updateSelectionCount() {
+            const checked = document.querySelectorAll('.case-checkbox:checked');
+            fetchCellarBtn.textContent = 'Fetch Selected (' + checked.length + ')';
+            fetchCellarBtn.disabled = checked.length === 0;
+            selectAllCheckbox.checked = extractedItems.length > 0 && checked.length === extractedItems.length;
+        }
+
+        selectAllCheckbox.addEventListener('change', () => {
+            document.querySelectorAll('.case-checkbox').forEach(cb => {
+                cb.checked = selectAllCheckbox.checked;
+            });
+            updateSelectionCount();
+        });
+
+        resultsTableBody.addEventListener('change', (e) => {
+            if (e.target.classList.contains('case-checkbox')) {
+                updateSelectionCount();
+            }
+        });
+
+        fetchCellarBtn.addEventListener('click', async () => {
+            const selectedIndices = Array.from(document.querySelectorAll('.case-checkbox:checked')).map(cb => Number(cb.dataset.idx));
+            const selectedPayload = selectedIndices.map(idx => ({
+                identifier: extractedItems[idx].identifier,
+                id_type: extractedItems[idx].id_type
+            }));
+
+            if (!selectedPayload.length) return;
+
+            errorBox.classList.add('hidden');
+            fetchCellarBtn.disabled = true;
+            fetchCellarBtn.textContent = 'Querying CELLAR (' + selectedPayload.length + ')...';
+
+            try {
+                const response = await fetch('/fetch-cases', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ items: selectedPayload, language: langSelect.value })
+                });
+                const resolved = await response.json();
+                if (!response.ok) throw new Error(resolved.detail || 'CELLAR lookup failed');
+                renderCellarResults(resolved);
+            } catch (err) {
+                errorBox.textContent = err.message;
+                errorBox.classList.remove('hidden');
+            } finally {
+                updateSelectionCount();
+            }
+        });
+
+        downloadZipBtn.addEventListener('click', async () => {
+         if (!resolvedItems.length) return;
+         errorBox.classList.add('hidden');
+         downloadZipBtn.disabled = true;
+         downloadZipBtn.textContent = 'Bundling ' + resolvedItems.length + ' PDFs...';
+
+         try {
+             const response = await fetch('/download-zip', {
+                 method: 'POST',
+                 headers: { 'Content-Type': 'application/json' },
+                 body: JSON.stringify({
+                     items: resolvedItems.map(r => ({
+                         identifier: r.identifier,
+                         title: r.title,
+                         eurlex_pdf_url: r.eurlex_pdf_url
+                     })),
+                     language: langSelect.value
+                 })
+             });
+
+             if (!response.ok) {
+                 const errData = await response.json();
+                 throw new Error(errData.detail || 'Failed to build ZIP archive');
+             }
+
+             const blob = await response.blob();
+             const url = URL.createObjectURL(blob);
+             const a = document.createElement('a');
+             a.href = url;
+             a.download = 'ECJ_Case_Law_' + langSelect.value + '.zip';
+             document.body.appendChild(a);
+             a.click();
+             a.remove();
+             URL.revokeObjectURL(url);
+         } catch (err) {
+             errorBox.textContent = err.message;
+             errorBox.classList.remove('hidden');
+         } finally {
+             downloadZipBtn.disabled = resolvedItems.length === 0;
+             downloadZipBtn.textContent = 'Download All PDFs (' + resolvedItems.length + ' .zip)';
+         }
+        });
+
+        
+
+        function renderCellarResults(resolvedList) {
+            const foundCount = resolvedList.filter(r => r.found).length;
+            cellarMeta.textContent = foundCount + ' of ' + resolvedList.length + ' resolved';
+            resolvedItems = resolvedList.filter(r => r.found && r.eurlex_pdf_url);
+            downloadZipBtn.disabled = resolvedItems.length === 0;
+            downloadZipBtn.textContent = 'Download All PDFs (' + resolvedItems.length + ' .zip)';
+            
+            cellarTableBody.innerHTML = '';
+
+            resolvedList.forEach(r => {
+                const tr = document.createElement('tr');
+                if (!r.found) {
+                    tr.className = 'bg-red-50/40';
+                    const td1 = document.createElement('td');
+                    td1.className = 'py-3 px-4 font-mono text-xs font-medium text-slate-700 whitespace-nowrap';
+                    td1.textContent = r.identifier;
+
+                    const td2 = document.createElement('td');
+                    td2.className = 'py-3 px-4 text-xs text-slate-400';
+                    td2.textContent = '-';
+
+                    const td3 = document.createElement('td');
+                    td3.className = 'py-3 px-4 text-xs text-red-600';
+                    td3.textContent = r.error || 'Not found in CELLAR';
+
+                    const td4 = document.createElement('td');
+                    td4.className = 'py-3 px-4 text-right text-xs text-slate-400';
+                    td4.textContent = '-';
+
+                    tr.append(td1, td2, td3, td4);
+                } else {
+                    tr.className = 'hover:bg-slate-50/80 transition';
+
+                    const tdRef = document.createElement('td');
+                    tdRef.className = 'py-3 px-4 whitespace-nowrap';
+                    const divId = document.createElement('div');
+                    divId.className = 'font-mono text-xs font-semibold text-slate-900';
+                    divId.textContent = r.identifier;
+                    const divCelex = document.createElement('div');
+                    divCelex.className = 'font-mono text-[11px] text-slate-400';
+                    divCelex.textContent = r.celex || '';
+                    tdRef.append(divId, divCelex);
+
+                    const tdDate = document.createElement('td');
+                    tdDate.className = 'py-3 px-4 text-xs text-slate-600 whitespace-nowrap';
+                    tdDate.textContent = r.date || '-';
+
+                    const tdTitle = document.createElement('td');
+                    tdTitle.className = 'py-3 px-4 text-xs text-slate-800 max-w-md leading-relaxed';
+                    tdTitle.textContent = r.title || '';
+
+                    const tdDocs = document.createElement('td');
+                    tdDocs.className = 'py-3 px-4 text-right whitespace-nowrap space-x-1.5';
+
+                    if (r.eurlex_html_url) {
+                        const aHtml = document.createElement('a');
+                        aHtml.href = r.eurlex_html_url;
+                        aHtml.target = '_blank';
+                        aHtml.rel = 'noopener';
+                        aHtml.className = 'inline-block px-2.5 py-1 text-xs font-medium rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition';
+                        aHtml.textContent = 'HTML';
+                        tdDocs.appendChild(aHtml);
+                    }
+
+                    if (r.eurlex_pdf_url) {
+                        const aPdf = document.createElement('a');
+                        aPdf.href = r.eurlex_pdf_url;
+                        aPdf.target = '_blank';
+                        aPdf.rel = 'noopener';
+                        aPdf.className = 'inline-block px-2.5 py-1 text-xs font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition';
+                        aPdf.textContent = 'PDF';
+                        tdDocs.appendChild(aPdf);
+                    }
+
+                    tr.append(tdRef, tdDate, tdTitle, tdDocs);
+                }
+                cellarTableBody.appendChild(tr);
+            });
+
+            cellarSection.classList.remove('hidden');
+            cellarSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    </script>
+</body>
+</html>
