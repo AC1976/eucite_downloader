@@ -18,7 +18,10 @@ app = FastAPI(
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-TEMPLATE_PATH = BASE_DIR / "templates" / "index.html"
+TEMPLATE_CANDIDATES = [
+    BASE_DIR / "templates" / "index.html",
+    Path.cwd() / "templates" / "index.html",
+]
 
 # --- Full Subdomain Hosts (concatenated so subdomains stay intact) ---
 CELLAR_HOST = "publications" + ".europa.eu"
